@@ -172,6 +172,65 @@ function isMatchingTime(time){
     return false;
 }
 
+//Check if time are within 1 hour apart from each other
+function isInTimeRange(time,time2){
+    let hour = time[0] * 60;
+    let minute = time[1];
+    let total = hour + minutes;
+    let hour2 = time2[0] * 60;
+    let minute2 = time2[1];
+    let total2 = hour2 + minute2;
+
+    let difference = Math.abs(total - total2);
+    console.log(difference);
+
+    if(difference <= 60){
+        console.log("Within the hour");
+        return true
+    }
+    
+    return false;
+}
+
+async function loadUserData(bounds) {
+    console.log("Loading user data")
+ 
+    const minLatitude = bounds.getSouth();
+    const maxLatitude = bounds.getNorth();
+    const minLongitude = bounds.getWest();
+    const maxLongitude = bounds.getEast();
+
+    const response = await fetch(`http://localhost:3000/getUserData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
+    const data = await response.json();
+
+    data.forEach(point => {
+        const day = point.day;
+        const time = point.time;
+
+        //Check if the day is the same as the current day
+        if(getDay() == day){
+            //Check if the data is within an hour range of the current time
+            if(isInTimeRange(getTime(), time)){
+                //Create polyline
+                const latnLong = [
+                    [point.location[1], point.location[0]],
+                    [point.location[3], point.location[2]]
+                ]
+
+                let polyline = L.polyline(latnLong, {
+                    color: '#e2d115',
+                    weight: 5,
+                    opacity: 0.5
+                })
+                polyline.addTo(map);
+                polyline.bindTooltip("Test");
+
+                ids[point.order_number] = polyline;   
+            }
+        }
+    })
+}
+
 async function loadStreetCleaningData(bounds) {
     console.log("Loading street cleaning data");
     const minLatitude = bounds.getSouth();
@@ -298,6 +357,7 @@ async function fetchandLoadData(){
     map.on("moveend", function(){
         const bounds = map.getBounds();
         loadStreetCleaningData(bounds);
+        loadUserData(bounds);
     })
     
 }
@@ -382,8 +442,9 @@ function promptConfirmation(){
     });
 }
 
-let locations = new Map();
+let locations = new Set();
 parkingButton.addEventListener("click", async function(){
+    //User has a parked car
     if(parkedCar == true){
         let result = await promptConfirmation();
         console.log(result);
@@ -417,32 +478,7 @@ parkingButton.addEventListener("click", async function(){
             stopwatch = setInterval(updateStopwatch, 10);
 
             while(isParking == true){      
-                const [latitude, longitude] = await getLocation();
-                console.log(latitude, longitude);
-
-                console.log("Match to cloest street");
-                const response = await fetch("http://localhost:3000/getStreetWithCoordinate",{
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        latitude: latitude,
-                        longitude: longitude
-                    })
-                });
-
-                const data = await response.json();
-
-                const testNumber = data.coordinates[0];
-                console.log(typeof(testNumber));
-
-                let key = `${data.coordinates[0]},${data.coordinates[1]}`;
-                
-                if(!locations.has(key)){
-                    console.log("Not in data already");
-                    locations.set(key, getTime());
-                };
+                await updateUserParkingState();
 
                 //Every 5 seconds get the user's current location
                 await sleep(5000); 
@@ -455,12 +491,15 @@ parkingButton.addEventListener("click", async function(){
 
                 if(result == true){
                     cancelParkingButton.style.opacity = 0;
+                    // Add user's current location to parking data, in case they arrived before the
+                    // latest update. 
+                    await updateUserParkingState();
 
                     isParking = false;
                     parkedCar = true;
                     parkingButton.style.backgroundColor = "rgb(255, 163, 71)";
                     parkingButton.textContent = "Unpark Car";
-
+                    
                     const response = fetch("http://localhost:3000/importUserData",{
                         method: "POST",
                         headers: {
@@ -468,12 +507,14 @@ parkingButton.addEventListener("click", async function(){
                         },
                         body: JSON.stringify({
                             uid: uid,
-                            locations: Object.fromEntries(locations),
-                            day: getDay()
+                            locations: [...locations],
+                            startTime: startTime,
+                            endTime: Date.now()
                         })
                     });
 
                     clearInterval(updateStopwatch);
+                    locations.clear();
                     stopwatch = null;
                     startTime = 0;
                     timePassed = 0;
@@ -482,6 +523,35 @@ parkingButton.addEventListener("click", async function(){
         }       
     }
 })
+
+
+async function updateUserParkingState(coordinate){
+    const [latitude, longitude] = await getLocation();
+    console.log(latitude, longitude);
+    console.log("Match to cloest street");
+    const response = await fetch("http://localhost:3000/getStreetWithCoordinate",{
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            latitude: latitude,
+            longitude: longitude
+        })
+    });
+
+    const data = await response.json();
+                
+    const coordinateOne = JSON.stringify(data.coordinates[0]).replace(/[\[\]]/g, "").split(",");
+    const coordinateTwo = JSON.stringify(data.coordinates[1]).replace(/[\[\]]/g, "").split(",");
+
+    const orderNumberResponse = await fetch(`http://localhost:3000/getStreetOrderNumberByCoordinate?latitude1=${coordinateOne[1]}&longitude1=${coordinateOne[0]}&latitude2=${coordinateTwo[1]}&longitude2=${coordinateTwo[0]}`);
+    const orderNumberJson = await orderNumberResponse.json();
+    const orderNumber = orderNumberJson[0].order_number;
+
+    console.log("Adding order number " + orderNumber);
+    locations.add(orderNumber);
+}
 
 cancelParkingButton.addEventListener("click", async function(){
     if(isParking == true && promptEnabled == false){

@@ -7,6 +7,8 @@ const PORT = 3000;
 const proj4 = require('proj4');
 const epsg2263 = "+proj=lcc +lat_1=41.03333333333333 +lat_2=40.66666666666666 +lat_0=40.16666666666666 +lon_0=-74 +x_0=300000.0000000001 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'";
 
+const daysOfWeek = ["sun_data", "mon_data", "tue_data", "wed_data", "thur_data", "fri_data", "sat_data"]
+
 //Function
 function ConvertCoordinatesToLatLong(x,y){
     let x1 = parseFloat(x);
@@ -39,6 +41,29 @@ app.use(cors());
 app.use(express.json({limit: '500mb'}));
 app.use(express.text({type: "text/csv", limit: '500mb'}));
 
+//Get data on streets that users have passed within the range of the users current
+app.get('/getUserData', async (req, res) =>{
+    try{
+        console.log("Getting user data");
+        const {minLatitude, maxLatitude, minLongitude, maxLongitude} = req.query;
+        //console.log(minLatitude, maxLatitude, minLongitude, maxLongitude);
+        const result = await pool.query(`
+            SELECT DISTINCT ON (location) *
+            FROM user_streets_passed
+            WHERE location[2] BETWEEN ${minLatitude} AND ${maxLatitude} AND location[1] BETWEEN ${minLongitude} AND ${maxLongitude} AND location IN (SELECT location FROM user_streets_passed GROUP BY location HAVING COUNT(*) >= 10)
+                OR (location[4] BETWEEN ${minLatitude} AND ${maxLatitude} AND location[3] BETWEEN ${minLongitude} AND ${maxLongitude} AND location IN (SELECT location FROM user_streets_passed GROUP BY location HAVING COUNT(*) >= 10))
+            `
+        );
+        const data = result.rows;
+        console.log("User Data:");
+        console.log(data);
+        res.json(data);
+        console.log("Test");
+    }
+    catch(error){
+        console.log("Error: " + error.message);
+    }
+})
 
 app.post('/getStreetWithCoordinate', async (req, res) =>{
     try{
@@ -63,6 +88,26 @@ app.get('/getStreetCleaningData', async (req, res) =>{
                 OR (latitude2 BETWEEN ${minLatitude} AND ${maxLatitude} AND longitude2 BETWEEN ${minLongitude} AND ${maxLongitude})
             `
         );
+        const data = result.rows;
+        res.json(data);
+    }
+    catch(error){
+        console.log("Error: " + error.message);
+    }
+})
+
+app.get('/getStreetOrderNumberByCoordinate', async (req, res) =>{
+    try{
+        const {latitude1, latitude2, longitude1, longitude2} = req.query;
+                console.log(`received ${latitude1} ${latitude2} ${longitude1} ${longitude2}`)
+
+        const result = await pool.query(`
+            SELECT order_number
+            FROM street_cleaning
+            WHERE (latitude='${latitude1}' and latitude2='${latitude2}' AND longitude='${longitude1}' AND longitude2='${longitude2}')
+            `
+        );
+        console.log("data: " + Object.keys(result.rows))
         const data = result.rows;
         res.json(data);
     }
@@ -143,33 +188,71 @@ app.post('/editStreetCleaning', async (req, res) => {
 
 app.post('/importUserData', async (req, res) => {
     const uid = req.body.uid; 
-    const locations = new Map(Object.entries(req.body.locations));
-    const day = req.body.day;
+    const locations = new Set(req.body.locations);
+    const startTime = req.body.startTime;
+    const endTime = req.body.endTime;
+    const day = new Date(endTime).getDay();
+    const hour = new Date(endTime).getHours().toString();
+    console.log("start time: " + startTime + " end time: " + endTime + " locations: " + locations)
 
     console.log(uid);
     console.log(typeof(uid));
     let count = 1;
-    for(const [key,value] of locations){
-        const location = key.split(",").map(Number);
-
+    console.log("DAYT OF WEEK: " +  daysOfWeek[day] + " DAY " + day)
+    for(const location of locations){
         //Final key (Location user parked in)
-        if(count == locations.size){
-            const query = await pool.query(
-                `INSERT INTO user_street_parked (uid, location, time, day)
-                VALUES ($1, $2, $3, $4)
-                `, [uid, location, value, day]     
-            );
+        const existingData = await pool.query(`
+            SELECT ${daysOfWeek[day]}
+            FROM street_parking_history
+            WHERE order_number='${location}'
+        `);
 
+        if (!existingData) {
+            existingData = {};
+        }
+
+        var hourData = null;
+
+        if (!(hour in existingData)) {
+            hourData = {
+                parking_score: 0, // Score representing parking history
+                passing_score: 0, // Score representing passing history
+                parking_total: 0, // Actual # of people who parked here
+                passing_total: 0, // Actual # of people who passed here
+                last_updated: endTime, 
+            }
+        } else {
+            hourData = hourData;
+        }
+
+        // calculate the decay ratio with a half life of 90, to make old data weigh less
+        const decay = Math.pow(0.5, (endTime - hourData.last_updated) / 90);
+
+        // the user parked on this street
+        if(count == locations.size){
+            hourData.parking_total += 1;
+            const baseParkingScore = hourData.parking_score === 0 ? 1 : hourData.parking_score;
+            hourData.parking_score = (baseParkingScore * decay) + 1; 
+            hourData.passing_score *= decay;
         }
         else{
-            const query = await pool.query(
-                `INSERT INTO user_streets_passed (uid, location, time, day)
-                VALUES ($1, $2, $3, $4)
-                `, [uid, location, value, day]     
-            );
-
+            hourData.passing_total +=1;
+            const basePassingScore = hourData.passing_score === 0 ? 1 : hourData.passing_score;
+            hourData.passing_score = (basePassingScore * decay) + 1; 
+            hourData.parking_score *= decay;
             count++;
         }
+
+        hourData.last_updated = endTime;
+        console.log(JSON.stringify(hourData))
+        const query = await pool.query(
+        `INSERT INTO street_parking_history (order_number, ${daysOfWeek[day]})
+            VALUES ($1, jsonb_build_object($2::text, $3::jsonb))
+            ON CONFLICT (order_number)
+            DO UPDATE SET ${daysOfWeek[day]} = COALESCE(street_parking_history.${daysOfWeek[day]}, '{}'::jsonb) 
+                                            || jsonb_build_object($2::text, $3::jsonb)
+        `, [uid, hour, hourData]     
+    ); 
     }
 });
 

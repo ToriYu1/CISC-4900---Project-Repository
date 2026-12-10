@@ -27,6 +27,8 @@ var map = L.map('map', {minZoom: 16, maxZoom: 18, zoom: 18}).setView([40.7128, -
 const epsg2263 = "+proj=lcc +lat_1=41.03333333333333 +lat_2=40.66666666666666 +lat_0=40.16666666666666 +lon_0=-74 +x_0=300000.0000000001 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'";
 let locationMarker;
 let parkedCar = false;
+let currentLatitude = 0;
+let currentLongitude = 0;
 
 //Leaflet Map
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -58,6 +60,8 @@ function getLocation(){
                 (position) => {
                     const latitude = position.coords.latitude;
                     const longitude = position.coords.longitude;
+                    currentLatitude = latitude;
+                    currentLongitude = longitude;
                     map.setView([latitude, longitude], 16);
 
                     console.log("getCurrentPosition");
@@ -399,6 +403,7 @@ const cancelParkingButton = document.getElementById("CancelParkingButton");
 const parkingFrame = document.getElementById("ParkingFrame");
 const confirmButton = document.getElementById("ConfirmButton");
 const declineButton = document.getElementById("DeclineButton");
+const returnButton = document.getElementById("Return");
 
 let isParking = false;
 
@@ -570,6 +575,10 @@ cancelParkingButton.addEventListener("click", async function(){
             timePassed = 0;
         }
     }
+})
+
+returnButton.addEventListener("click", async function(){
+    map.setView([currentLatitude, currentLongitude], 16);
 })
 
 /*

@@ -38,7 +38,13 @@ async function findNearestCoordinate(longitude, latitude){
 }
 
 app.use(cors({
-    origin: "https://toriyu1.github.io"
+   origin: [
+        "https://toriyu1.github.io",
+        "http://127.0.0.1:5000",
+        "http://localhost:5000"
+   ],
+   methods: ["GET", "POST"],
+   allowedHeaders: ["Content-Type", "Authorization"]
 }));
 app.use(express.json({limit: '500mb'}));
 app.use(express.text({type: "text/csv", limit: '500mb'}));

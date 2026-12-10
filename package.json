@@ -8,5 +8,8 @@
     "leaflet": "^1.9.4",
     "pg": "^8.23.1",
     "proj4": "^2.22.0"
+  },
+  "scripts:": {
+    "start": "node server.js"
   }
 }

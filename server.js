@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const { pool, getAllData } = require('./database');
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 const proj4 = require('proj4');
 const epsg2263 = "+proj=lcc +lat_1=41.03333333333333 +lat_2=40.66666666666666 +lat_0=40.16666666666666 +lon_0=-74 +x_0=300000.0000000001 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'";
 
@@ -350,6 +350,6 @@ app.post('/import', async (req, res) => {
     }
 })
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
     console.log("Server is now running...");
 })

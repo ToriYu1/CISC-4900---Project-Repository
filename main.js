@@ -204,7 +204,7 @@ async function loadUserData(bounds) {
     const minLongitude = bounds.getWest();
     const maxLongitude = bounds.getEast();
 
-    const response = await fetch(`http://localhost:3000/getUserData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
+    const response = await fetch(`https://cisc-4900-project-repository.onrender.com/getUserData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
     const data = await response.json();
 
     data.forEach(point => {
@@ -242,7 +242,7 @@ async function loadStreetCleaningData(bounds) {
     const minLongitude = bounds.getWest();
     const maxLongitude = bounds.getEast();
 
-    const response = await fetch(`http://localhost:3000/getStreetCleaningData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
+    const response = await fetch(`https://cisc-4900-project-repository.onrender.com/getStreetCleaningData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
     const data = await response.json();
 
     let orderNumberSet = new Set(ids.keys());
@@ -330,7 +330,7 @@ async function fetchandLoadData(){
 
     //Import data into tables in database
     if(importCenterlineData == true){
-        await fetch("http://localhost:3000/importCenterlineData",{
+        await fetch("https://cisc-4900-project-repository.onrender.com/importCenterlineData",{
             method: "POST",
             headers: {
             "Content-Type": "text/csv"
@@ -343,7 +343,7 @@ async function fetchandLoadData(){
         const response = await fetch('./streetCleaning.json');
         const data = await response.json();
 
-        const response2 = await fetch("http://localhost:3000/import",{
+        const response2 = await fetch("https://cisc-4900-project-repository.onrender.com/import",{
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -353,7 +353,7 @@ async function fetchandLoadData(){
     }
 
     if(editStreetCleaningData == true){
-        const response = await fetch("http://localhost:3000/editStreetCleaning",{
+        const response = await fetch("https://cisc-4900-project-repository.onrender.com/editStreetCleaning",{
             method: "POST",
         });
     }
@@ -456,7 +456,7 @@ parkingButton.addEventListener("click", async function(){
         if(result == true){
             //Remove parking data from database
             console.log("Remove user data from database");
-            fetch("http://localhost:3000/removeParkingInfo",{
+            fetch("https://cisc-4900-project-repository.onrender.com/removeParkingInfo",{
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
@@ -505,7 +505,7 @@ parkingButton.addEventListener("click", async function(){
                     parkingButton.style.backgroundColor = "rgb(255, 163, 71)";
                     parkingButton.textContent = "Unpark Car";
                     
-                    const response = fetch("http://localhost:3000/importUserData",{
+                    const response = fetch("https://cisc-4900-project-repository.onrender.com/importUserData",{
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json"
@@ -534,7 +534,7 @@ async function updateUserParkingState(coordinate){
     const [latitude, longitude] = await getLocation();
     console.log(latitude, longitude);
     console.log("Match to cloest street");
-    const response = await fetch("http://localhost:3000/getStreetWithCoordinate",{
+    const response = await fetch("https://cisc-4900-project-repository.onrender.com/getStreetWithCoordinate",{
         method: "POST",
         headers: {
             "Content-Type": "application/json"
@@ -550,7 +550,7 @@ async function updateUserParkingState(coordinate){
     const coordinateOne = JSON.stringify(data.coordinates[0]).replace(/[\[\]]/g, "").split(",");
     const coordinateTwo = JSON.stringify(data.coordinates[1]).replace(/[\[\]]/g, "").split(",");
 
-    const orderNumberResponse = await fetch(`http://localhost:3000/getStreetOrderNumberByCoordinate?latitude1=${coordinateOne[1]}&longitude1=${coordinateOne[0]}&latitude2=${coordinateTwo[1]}&longitude2=${coordinateTwo[0]}`);
+    const orderNumberResponse = await fetch(`https://cisc-4900-project-repository.onrender.com/getStreetOrderNumberByCoordinate?latitude1=${coordinateOne[1]}&longitude1=${coordinateOne[0]}&latitude2=${coordinateTwo[1]}&longitude2=${coordinateTwo[0]}`);
     const orderNumberJson = await orderNumberResponse.json();
     const orderNumber = orderNumberJson[0].order_number;
 
@@ -610,7 +610,7 @@ declineButton.addEventListener("click", async function(){
 async function main(){
     //Check if the user parked their car already
 
-    const response = await fetch("http://localhost:3000/getParkingInfo",{
+    const response = await fetch("https://cisc-4900-project-repository.onrender.com/getParkingInfo",{
         method: "POST",
         headers: {
             "Content-Type": "application/json"
@@ -636,7 +636,7 @@ async function testFunction(){
     let latitude = 40.68208582694634;
     let longitude = -73.98675108035756;
 
-    const response = await fetch("http://localhost:3000/getStreetWithCoordinate",{
+    const response = await fetch("https://cisc-4900-project-repository.onrender.com/getStreetWithCoordinate",{
         method: "POST",
         headers: {
             "Content-Type": "application/json"

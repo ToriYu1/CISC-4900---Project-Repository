@@ -37,7 +37,9 @@ async function findNearestCoordinate(longitude, latitude){
     return result.rows[0];
 }
 
-app.use(cors());
+app.use(cors({
+    origin: "https://toriyu1.github.io/CISC-4900---Project-Repository/"
+}));
 app.use(express.json({limit: '500mb'}));
 app.use(express.text({type: "text/csv", limit: '500mb'}));
 

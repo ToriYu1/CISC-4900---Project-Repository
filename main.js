@@ -180,7 +180,7 @@ function isMatchingTime(time){
 function isInTimeRange(time,time2){
     let hour = time[0] * 60;
     let minute = time[1];
-    let total = hour + minutes;
+    let total = hour + minute;
     let hour2 = time2[0] * 60;
     let minute2 = time2[1];
     let total2 = hour2 + minute2;

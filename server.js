@@ -240,11 +240,11 @@ app.post('/importUserData', async (req, res) => {
     const dayOfWeek = daysOfWeek[day];
     for(const location of locations){
         //Final key (Location user parked in)
-        const existingData = await pool.query(`
+        var existingData = await pool.query(`
             SELECT ${dayOfWeek} FROM street_parking_history WHERE order_number=$1`, 
             [location]);
-        console.log("Found existing data: " +JSON.stringify(existingData));
-        console.log("existing does not exists? " + existingData.rows.length===0);
+        console.log("Found existing data: " +JSON.stringify(existingData.rows));
+        console.log("existing does not exists? " + existingData.rows.length==0);
         if (existingData.rows.length === 0) {
             existingData = {};
         }
@@ -260,7 +260,7 @@ app.post('/importUserData', async (req, res) => {
                 last_updated: endTime, 
             }
         } else {
-            hourData = existingData[hour];
+            hourData = existingData.rows[0][hour];
         }
 
         // calculate the decay ratio with a half life of 90, to make old data weigh less

@@ -249,7 +249,7 @@ app.post('/importUserData', async (req, res) => {
         const existingDayData = existingData.rows.length === 0 ? {} : existingData.rows[0][dayOfWeek];
         var hourData = null;
 
-        if (!(hour in existingDayData)) {
+        if (existingDayData == null || !(hour in existingDayData)) {
             hourData = {
                 parking_score: 0, // Score representing parking history
                 passing_score: 0, // Score representing passing history

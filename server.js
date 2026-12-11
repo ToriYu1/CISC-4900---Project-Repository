@@ -267,7 +267,7 @@ app.post('/importUserData', async (req, res) => {
 
         // the user parked on this street
         if(count == locations.size){
-            hourData.parking_total = Number(hourData.parkingTotal) + 1;
+            hourData.parking_total = Number(hourData.parking_total) + 1;
             const baseParkingScore = hourData.parking_score == 0 ? 1 : Number(hourData.parking_score);
             hourData.parking_score = (baseParkingScore * decay) + 1; 
             hourData.passing_score = Number(hourData.passing_score) * decay;

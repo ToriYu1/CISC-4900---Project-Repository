@@ -304,8 +304,8 @@ async function loadStreetCleaningData(bounds) {
         } 
 
         // Check if user data is available, only if it is not NO PARKING.
-        if (polylineType != PolylineType.NO_PARKING && userData.has(orderNumber) && userData.get(orderNumber).get(hour) != null) {
-            currentHourData = userData.get(orderNumber).get(hour);
+        if (polylineType != PolylineType.NO_PARKING && userData.has(orderNumber) && userData.get(orderNumber)[hour] != null) {
+            currentHourData = userData.get(orderNumber)[hour];
             polyline = getUserDataPolyline(refPoint, currentHourData);
             polylineType = PolylineType.USER_DATA;
         }
@@ -326,8 +326,10 @@ async function loadStreetCleaningData(bounds) {
             polyline.bindTooltip(description);
         }
 
-        polyline.addTo(map);
-        ids[point.order_number] = polyline;
+        if (polyline != undefined) {
+            polyline.addTo(map);
+            ids[orderNumber] = polyline;
+        }
     })
 
     for(const orderNumber of orderNumberSet){

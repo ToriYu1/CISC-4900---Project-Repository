@@ -267,16 +267,16 @@ app.post('/importUserData', async (req, res) => {
 
         // the user parked on this street
         if(count == locations.size){
-            hourData.parking_total += 1;
-            const baseParkingScore = hourData.parking_score === 0 ? 1 : hourData.parking_score;
+            hourData.parking_total = Number(hourData.parkingTotal) + 1;
+            const baseParkingScore = hourData.parking_score == 0 ? 1 : Number(hourData.parking_score);
             hourData.parking_score = (baseParkingScore * decay) + 1; 
-            hourData.passing_score *= decay;
+            hourData.passing_score = Number(hourData.passing_score) * decay;
         }
         else{
-            hourData.passing_total +=1;
-            const basePassingScore = hourData.passing_score === 0 ? 1 : hourData.passing_score;
+            hourData.passing_total = Number(hourData.passing_total) + 1;
+            const basePassingScore = hourData.passing_score == 0 ? 1 : Number(hourData.passing_score);
             hourData.passing_score = (basePassingScore * decay) + 1; 
-            hourData.parking_score *= decay;
+            hourData.parking_score = Number(hourData.parking_score) * decay;
             count++;
         }
 

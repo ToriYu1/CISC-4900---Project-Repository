@@ -231,6 +231,7 @@ app.post('/importUserData', async (req, res) => {
     const date = timeFormat.formatToParts(new Date(endTime));
     const day = daysOfWeekShort.indexOf(date.find(p => p.type == "weekday").value)
     const hour = date.find(p => p.type == "hour").value;
+    if(hour === "00") hour = "0";
     console.log("start time: " + startTime + " end time: " + endTime + " locations: " + locations)
 
     console.log(uid);

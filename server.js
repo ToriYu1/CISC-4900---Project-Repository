@@ -7,7 +7,15 @@ const PORT = process.env.PORT || 3000;
 const proj4 = require('proj4');
 const epsg2263 = "+proj=lcc +lat_1=41.03333333333333 +lat_2=40.66666666666666 +lat_0=40.16666666666666 +lon_0=-74 +x_0=300000.0000000001 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'";
 
-const daysOfWeek = ["sun_data", "mon_data", "tue_data", "wed_data", "thur_data", "fri_data", "sat_data"]
+const daysOfWeekShort = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const daysOfWeek = ["sun_data", "mon_data", "tue_data", "wed_data", "thur_data", "fri_data", "sat_data"];
+
+const timeFormat = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    hourCycle: "h23"
+})
 
 //Function
 function ConvertCoordinatesToLatLong(x,y){
@@ -220,8 +228,9 @@ app.post('/importUserData', async (req, res) => {
     const locations = new Set(req.body.locations);
     const startTime = req.body.startTime;
     const endTime = req.body.endTime;
-    const day = new Date(endTime).getDay();
-    const hour = new Date(endTime).getHours().toString();
+    const date = timeFormat.formatToParts(new Date(endTime));
+    const day = daysOfWeekShort.indexOf(date.find(p => p.type == "weekday").value)
+    const hour = date.find(p => p.type == "hour").value;
     console.log("start time: " + startTime + " end time: " + endTime + " locations: " + locations)
 
     console.log(uid);

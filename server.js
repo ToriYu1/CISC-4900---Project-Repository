@@ -50,8 +50,28 @@ app.use(express.json({limit: '500mb'}));
 app.use(express.text({type: "text/csv", limit: '500mb'}));
 
 //Get data on streets that users have passed within the range of the users current
-app.get('/getUserData', async (req, res) =>{
+app.post('/getUserData', async (req, res) =>{
     try{
+        console.log("Getting user data");
+        const orderNumbers = req.body.orderNumbers;
+        //console.log(minLatitude, maxLatitude, minLongitude, maxLongitude);
+        const result = await pool.query(`
+            SELECT *
+            FROM street_parking_history
+            WHERE order_number = ANY($1::text[])
+            `, [orderNumbers]
+        );
+        const data = result.rows;
+        const dataByOrderNumer = new Map(data.map(row => [row.order_number, row]))
+        console.log("User Data:");
+        console.log(dataByOrderNumer);
+        res.json(dataByOrderNumer);
+    }
+    catch(error){
+        console.log("Error: " + error.message);
+    }
+
+/*     try{
         console.log("Getting user data");
         const {minLatitude, maxLatitude, minLongitude, maxLongitude} = req.query;
         //console.log(minLatitude, maxLatitude, minLongitude, maxLongitude);
@@ -70,7 +90,7 @@ app.get('/getUserData', async (req, res) =>{
     }
     catch(error){
         console.log("Error: " + error.message);
-    }
+    } */
 })
 
 app.post('/getStreetWithCoordinate', async (req, res) =>{
@@ -97,7 +117,8 @@ app.get('/getStreetCleaningData', async (req, res) =>{
             `
         );
         const data = result.rows;
-        res.json(data);
+        const dataByOrderNumer = new Map.groupBy(data, data => data.order_number)
+        res.json(dataByOrderNumer);
     }
     catch(error){
         console.log("Error: " + error.message);
@@ -206,7 +227,7 @@ app.post('/importUserData', async (req, res) => {
     console.log(uid);
     console.log(typeof(uid));
     let count = 1;
-    console.log("DAYT OF WEEK: " +  daysOfWeek[day] + " DAY " + day)
+    console.log("DAY OF WEEK: " +  daysOfWeek[day] + " DAY " + day)
     for(const location of locations){
         //Final key (Location user parked in)
         const existingData = await pool.query(`
@@ -259,7 +280,7 @@ app.post('/importUserData', async (req, res) => {
             ON CONFLICT (order_number)
             DO UPDATE SET ${daysOfWeek[day]} = COALESCE(street_parking_history.${daysOfWeek[day]}, '{}'::jsonb) 
                                             || jsonb_build_object($2::text, $3::jsonb)
-        `, [uid, hour, hourData]     
+        `, [location, hour, hourData]     
     ); 
     }
 });
@@ -291,21 +312,23 @@ app.post('/importCenterlineData', async (req, res) => {
 
 //Import data into street_cleaning database
 app.post('/import', async (req, res) => {
-    const info = req.body;
+    const streetCleaningInfo = req.body;
 
     try{
         //Filter data to only get the tables where sign_description mentions "NO PARKING"
         console.log("Import street cleaning data");
-        const streetCleaningInfo = info.filter(row => 
+/*         const streetCleaningInfo = info.filter(row => 
             String(row?.["sign_description"] ?? "").includes("NO PARKING")
-        );
+        ); */
        
+
+
         //Populate the street_cleaning database
         for(let i = 0; i < streetCleaningInfo.length; i++){
             const str = streetCleaningInfo[i].sign_description
             const order_number = streetCleaningInfo[i].order_number;
           
-            //Check if order_number already exists in the database
+/*             //Check if order_number already exists in the database
             const result = await pool.query(
                 "SELECT EXISTS (SELECT 1 FROM street_cleaning WHERE order_number = $1) AS exists",
                 [order_number]
@@ -314,19 +337,19 @@ app.post('/import', async (req, res) => {
             //order_number already exists in the database, skip to next data
             if(result.rows[0].exists){ 
                 continue
-            }
+            } */
 
             let sign_longitude = streetCleaningInfo[i].sign_x_coord;
             let sign_latitude = streetCleaningInfo[i].sign_y_coord;
 
             //sign_longitude/sign_latitude is empty, search for the value by looking at other data containign the same order_number
-            if(sign_longitude == "" || sign_latitude == ""){
+/*             if(sign_longitude == "" || sign_latitude == ""){
                 const result = info.find(row =>
                     row.order_number = order_number && row.sign_x_coord != "" && row.sign_y_coord != ""
                 )
                 sign_longitude = result.sign_x_coord;
                 sign_latitude = result.sign_y_coord;
-            }
+            } */
 
             //Convert Coordinates
             const latNLong = ConvertCoordinatesToLatLong(sign_longitude, sign_latitude);
@@ -356,6 +379,11 @@ app.post('/import', async (req, res) => {
     catch(error){
         console.log(error.message);
     }
+})
+
+const batchSize = 1000;
+ 
+app.post('/newImport', async (req, res) => {
 })
 
 app.listen(PORT, '0.0.0.0', () => {

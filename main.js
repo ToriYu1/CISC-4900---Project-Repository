@@ -10,6 +10,21 @@ const dayValue = {
     "SATURDAY": 5,
     "SUNDAY": 6
 }
+const PolylineType = Object.freeze({
+    NO_PARKING: "noparking",
+    NONE: "none",
+    USER_DATA: "userdata"
+})
+const Confidence = Object.freeze({
+    SOME: "0.45",
+    MODERATE: "0.75",
+    HIGH: "0.95"
+})
+const Difficulty = Object.freeze({
+    LOW: "#5cc760",
+    MODERATE: "#957d12",
+    HIGH: "#954b12"
+})
 const streetParkingCookieName = "parkingCookie";
 const uid = getUserCookie();
 
@@ -195,7 +210,7 @@ function isInTimeRange(time,time2){
     
     return false;
 }
-
+/* 
 async function loadUserData(bounds) {
     console.log("Loading user data")
  
@@ -234,7 +249,7 @@ async function loadUserData(bounds) {
         }
     })
 }
-
+ */
 async function loadStreetCleaningData(bounds) {
     console.log("Loading street cleaning data");
     const minLatitude = bounds.getSouth();
@@ -242,38 +257,42 @@ async function loadStreetCleaningData(bounds) {
     const minLongitude = bounds.getWest();
     const maxLongitude = bounds.getEast();
 
-    const response = await fetch(`https://cisc-4900-project-repository.onrender.com/getStreetCleaningData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
-    const data = await response.json();
+    const streetCleaningResponse = await fetch(`https://cisc-4900-project-repository.onrender.com/getStreetCleaningData?minLatitude=${minLatitude}&maxLatitude=${maxLatitude}&minLongitude=${minLongitude}&maxLongitude=${maxLongitude}`);
+    const streetCleaningData = await streetCleaningResponse.json();
+
+    const userDataResponse = await fetch(`https://cisc-4900-project-repository.onrender.com/getUserData`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ orderNumbers: streetCleaningData.keys()})
+    });
+    const userData = await userDataResponse.json();
 
     let orderNumberSet = new Set(ids.keys());
-    data.forEach(point => {
-        if (point.order_number ===  "S-01482352") {
-            console.log("BUTLER street coords: " + point.latitude + ", " + point.longitude + " -- " + point.latitude2 + ", " + point.longitude2);
-            console.log(point.latitude && point.latitude2 != null);
-            console.log("Matched to BUTLER ST!")
+    const hour = new Date().getHours();
+
+    streetCleaningData.forEach((orderNumber, points) => {
+        let description, polyline;
+        let polylineType = PolylineType.NONE;
+        let refPoint = points[0];
+        // If the current street has already been drawn, do not draw it again
+        if (ids.has(orderNumber)){
+            orderNumberSet.delete(orderNumber);
+            return;
         }
-        else{
-            //(point.latitude + ", " + point.longitude + " -- " + point.latitude2 + ", " + point.longitude2);
-        }
-        if(point.latitude && point.latitude2 != null){
-            if(ids.has(point.order_number)){
-                orderNumberSet.delete(point.order_number);
-            }
-            else{
-                let description;
-                let createPolyline = false;
+        for (const point of points) {
+            if (polylineType == PolylineType.NONE && point.latitude && point.latitude2 != null) {
+                // Check if there is no parking anytime 
                 if(point.unavailable_days[0] == "NO PARKING ANYTIME"){
-                    //console.log("NO PARKING ANYTIME");
-                    createPolyline = true;
+                    polylineType = PolylineType.NO_PARKING;
                     description = "NO PARKING ANYTIME";
                 }
 
-                //Check if the street is available for parking 
+                // Check if street cleaning will happen soon 
                 if(isMatchingDay(point.unavailable_days)){
                     //Check time
                     if(isMatchingTime(point.time, point.order_number)){
                         console.log("MATCHING TIME");
-                        createPolyline = true;
+                        polylineType = PolylineType.NO_PARKING;
                         description = "No parking from " + point.unavailable_days;
                         console.log(description);
                     }
@@ -281,26 +300,34 @@ async function loadStreetCleaningData(bounds) {
                         //console.log(point.time);
                     }
                 }
-
-                if(createPolyline){
-                    //console.log("Create polyline");
-                    const latnLong = [
-                        [point.latitude, point.longitude],
-                        [point.latitude2, point.longitude2]
-                    ]
-
-                    let polyline = L.polyline(latnLong, {
-                        color: '#a92727',
-                        weight: 5,
-                        opacity: 0.5
-                    })
-                    polyline.addTo(map);
-                    polyline.bindTooltip(description);
-
-                    ids[point.order_number] = polyline;
-                }
             }
+        } 
+
+        // Check if user data is available, only if it is not NO PARKING.
+        if (polylineType != PolylineType.NO_PARKING && userData.has(orderNumber) && userData.get(orderNumber).get(hour) != null) {
+            currentHourData = userData.get(orderNumber).get(hour);
+            polyline = getUserDataPolyline(refPoint, currentHourData);
+            polylineType = PolylineType.USER_DATA;
         }
+
+        if (polylineType == PolylineType.NO_PARKING) {
+            //console.log("Create polyline");
+            const latnLong = [
+                [refPoint.latitude, refPoint.longitude],
+                [refPoint.latitude2, refPoint.longitude2]
+            ]
+
+            polyline = L.polyline(latnLong, {
+                color: '#a92727',
+                weight: 5,
+                opacity: 0.5
+            })
+
+            polyline.bindTooltip(description);
+        }
+
+        polyline.addTo(map);
+        ids[point.order_number] = polyline;
     })
 
     for(const orderNumber of orderNumberSet){
@@ -309,6 +336,63 @@ async function loadStreetCleaningData(bounds) {
         map.removeLayer(polyline);
         ids.delete(orderNumber);
     }
+}
+
+function getUserDataPolyline(point, currentHourData) {
+    const passes = currentHourData.passing_score; 
+    const parks = currentHourData.parking_score; 
+    const totalHistoricPasses = currentHourData.parking_total;
+    const totalHistoricParks = currentHourData.passing_total;
+
+    let confidence, confidenceKey, difficulty, difficultyKey;
+    let useHistoric = false;
+
+    // Judge confidence level based on how much recent data we have
+    if (passes + parks < 5) { 
+        confidence = Confidence.SOME;
+        confidenceKey = "SOME";
+        if (totalHistoricPasses + totalHistoricParks > 20) {
+            useHistoric = true;
+        } 
+    } else if (total_recent_data < 15) {
+        confidence = Confidence.MODERATE;
+        confidenceKey = "MODERATE";
+    } else {
+        confidence = Confidence.HIGH;
+        confidenceKey = "HIGH";
+    }
+
+    // Judge difficulty level based on parking & passing data
+    const difficultyRatio = useHistoric ? calculateDifficultyRatio(totalHistoricPasses, totalHistoricParks) : calculateDifficultyRatio(passes, parks);
+    if (difficultyRatio < 0.35) {
+        difficulty = Difficulty.LOW;
+        difficultyKey = "LOW";
+    } else if (difficultyRatio < 0.50) { 
+        difficulty = Difficulty.MODERATE;
+        difficultyKey = "MODERATE";
+    } else {
+        difficulty = Difficulty.HIGH;
+        difficultyKey = "HIGH";
+    }
+
+    // Create the polyline based on the difficulty & confidence level
+    const latnLong = [
+        [point.latitude, point.longitude],
+        [point.latitude2, point.longitude2]
+    ]
+
+    let polyline = L.polyline(latnLong, {
+        color: difficulty,
+        weight: 5,
+        opacity: confidence
+    })
+    polyline.bindTooltip(`Difficulty: ${difficultyKey}, Confidence: ${confidenceKey}. Total user-submitted data: ${totalHistoricPasses + totalHistoricParks}`);
+    return polyline;
+}
+
+function calculateDifficultyRatio(passes, parks) {
+    // The lower the ratio, the easier it is to park. 
+    return (passes + 1) / (passes + parks + 3)
 }
 
 async function fetchandLoadData(){
@@ -340,7 +424,7 @@ async function fetchandLoadData(){
     }
 
     if(importStreetCleaningData == true){
-        const response = await fetch('./streetCleaning.json');
+        const response = await fetch('./filteredStreetCleaning.json');
         const data = await response.json();
 
         const response2 = await fetch("https://cisc-4900-project-repository.onrender.com/import",{
@@ -361,7 +445,7 @@ async function fetchandLoadData(){
     map.on("moveend", function(){
         const bounds = map.getBounds();
         loadStreetCleaningData(bounds);
-        loadUserData(bounds);
+        //loadUserData(bounds);
     })
     
 }

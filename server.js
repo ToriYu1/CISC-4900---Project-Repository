@@ -251,7 +251,7 @@ app.post('/importUserData', async (req, res) => {
                 last_updated: endTime, 
             }
         } else {
-            hourData = hourData;
+            hourData = existingData[hour];
         }
 
         // calculate the decay ratio with a half life of 90, to make old data weigh less

@@ -263,14 +263,14 @@ async function loadStreetCleaningData(bounds) {
     const userDataResponse = await fetch(`https://cisc-4900-project-repository.onrender.com/getUserData`, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ orderNumbers: streetCleaningData.keys()})
+        body: JSON.stringify({ orderNumbers: Object.keys(streetCleaningData)})
     });
-    const userData = await userDataResponse.json();
+    const userData = new Map(Object.entries(await userDataResponse.json()));
 
     let orderNumberSet = new Set(ids.keys());
     const hour = new Date().getHours();
 
-    streetCleaningData.forEach((orderNumber, points) => {
+    Object.entries(streetCleaningData).forEach(([orderNumber, points]) => {
         let description, polyline;
         let polylineType = PolylineType.NONE;
         let refPoint = points[0];

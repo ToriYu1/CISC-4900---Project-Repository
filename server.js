@@ -73,7 +73,7 @@ app.post('/getUserData', async (req, res) =>{
         const dataByOrderNumer = new Map(data.map(row => [row.order_number, row]))
         console.log("User Data:");
         console.log(dataByOrderNumer);
-        res.json(dataByOrderNumer);
+        res.json(Object.fromEntries(dataByOrderNumer));
     }
     catch(error){
         console.log("Error: " + error.message);
@@ -126,7 +126,7 @@ app.get('/getStreetCleaningData', async (req, res) =>{
         );
         const data = result.rows;
         const dataByOrderNumer = Map.groupBy(data, data => data.order_number)
-        res.json(dataByOrderNumer);
+        res.json(Object.fromEntries(dataByOrderNumer));
     }
     catch(error){
         console.log("Error: " + error.message);
@@ -237,14 +237,13 @@ app.post('/importUserData', async (req, res) => {
     console.log(typeof(uid));
     let count = 1;
     console.log("DAY OF WEEK: " +  daysOfWeek[day] + " DAY " + day)
+    const dayOfWeek = daysOfWeek[day];
     for(const location of locations){
         //Final key (Location user parked in)
         const existingData = await pool.query(`
-            SELECT ${daysOfWeek[day]}
-            FROM street_parking_history
-            WHERE order_number=$1
-        `, [location]);
-
+            SELECT ${dayOfWeek} FROM street_parking_history WHERE order_number=$1`, 
+            [location]);
+        console.log("Found existing data: " + existingData);
         if (!existingData) {
             existingData = {};
         }

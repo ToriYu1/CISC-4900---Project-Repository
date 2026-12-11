@@ -70,10 +70,10 @@ app.post('/getUserData', async (req, res) =>{
             `, [orderNumbers]
         );
         const data = result.rows;
-        const dataByOrderNumer = new Map(data.map(row => [row.order_number, row]))
+        const dataByOrderNumber = new Map(data.map(row => [row.order_number, row]))
         console.log("User Data:");
-        console.log(dataByOrderNumer);
-        res.json(Object.fromEntries(dataByOrderNumer));
+        console.log(dataByOrderNumber);
+        res.json(Object.fromEntries(dataByOrderNumber));
     }
     catch(error){
         console.log("Error: " + error.message);

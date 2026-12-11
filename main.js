@@ -1,5 +1,6 @@
 //Arrays
 let streetCleaningInfo = [];
+const daysOfWeekData = ["sun_data", "mon_data", "tue_data", "wed_data", "thur_data", "fri_data", "sat_data"];
 const days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const dayValue = {
     "MONDAY": 0,
@@ -16,8 +17,8 @@ const PolylineType = Object.freeze({
     USER_DATA: "userdata"
 })
 const Confidence = Object.freeze({
-    SOME: "0.45",
-    MODERATE: "0.75",
+    SOME: "0.25",
+    MODERATE: "0.50",
     HIGH: "0.95"
 })
 const Difficulty = Object.freeze({
@@ -265,11 +266,10 @@ async function loadStreetCleaningData(bounds) {
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({ orderNumbers: Object.keys(streetCleaningData)})
     });
-    const userData = new Map(Object.entries(await userDataResponse.json()));
+    const userData = await userDataResponse.json();
 
     let orderNumberSet = new Set(ids.keys());
     const hour = new Date().getHours();
-
     Object.entries(streetCleaningData).forEach(([orderNumber, points]) => {
         let description, polyline;
         let polylineType = PolylineType.NONE;
@@ -304,8 +304,14 @@ async function loadStreetCleaningData(bounds) {
         } 
 
         // Check if user data is available, only if it is not NO PARKING.
-        if (polylineType != PolylineType.NO_PARKING && userData.has(orderNumber) && userData.get(orderNumber)[hour] != null) {
-            currentHourData = userData.get(orderNumber)[hour];
+
+        let dayOfWeek = daysOfWeekData[new Date().getDay()]
+        console.log("day of week: " + dayOfWeek);
+        if (polylineType != PolylineType.NO_PARKING && Object.hasOwn(userData, orderNumber) && 
+        userData[orderNumber][dayOfWeek] != null && Object.hasOwn(userData[orderNumber][dayOfWeek], hour) && 
+        userData[orderNumber][dayOfWeek][hour] != null) {
+            currentHourData = userData[orderNumber][dayOfWeek][hour];
+            console.log("drawing poly line data for user ");
             polyline = getUserDataPolyline(refPoint, currentHourData);
             polylineType = PolylineType.USER_DATA;
         }
@@ -356,7 +362,7 @@ function getUserDataPolyline(point, currentHourData) {
         if (totalHistoricPasses + totalHistoricParks > 20) {
             useHistoric = true;
         } 
-    } else if (total_recent_data < 15) {
+    } else if (passes + parks < 15) {
         confidence = Confidence.MODERATE;
         confidenceKey = "MODERATE";
     } else {

@@ -251,7 +251,7 @@ app.post('/importUserData', async (req, res) => {
 
         var hourData = null;
 
-        if (!(hour in existingData)) {
+        if (!(hour in existingData.rows[0])) {
             hourData = {
                 parking_score: 0, // Score representing parking history
                 passing_score: 0, // Score representing passing history
@@ -259,6 +259,7 @@ app.post('/importUserData', async (req, res) => {
                 passing_total: 0, // Actual # of people who passed here
                 last_updated: endTime, 
             }
+            console.log("Replacing existing data");
         } else {
             hourData = existingData.rows[0][hour];
         }

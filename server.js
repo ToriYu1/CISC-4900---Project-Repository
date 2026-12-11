@@ -242,7 +242,7 @@ app.post('/importUserData', async (req, res) => {
         const existingData = await pool.query(`
             SELECT ${daysOfWeek[day]}
             FROM street_parking_history
-            WHERE order_number='${location}'
+            WHERE order_number=${location}
         `);
 
         if (!existingData) {

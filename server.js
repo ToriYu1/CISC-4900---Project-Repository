@@ -245,13 +245,12 @@ app.post('/importUserData', async (req, res) => {
             [location]);
         console.log("Found existing data: " +JSON.stringify(existingData.rows));
         console.log("existing does not exists? " + existingData.rows.length==0);
-        if (existingData.rows.length === 0) {
-            existingData = {};
-        }
+
+        const existingDayData = existingData.rows.length === 0 ? {} : existingData.rows[0][dayOfWeek];
 
         var hourData = null;
 
-        if (!(hour in existingData.rows[0])) {
+        if (!(hour in existingDayData)) {
             hourData = {
                 parking_score: 0, // Score representing parking history
                 passing_score: 0, // Score representing passing history
@@ -261,7 +260,7 @@ app.post('/importUserData', async (req, res) => {
             }
             console.log("Replacing existing data");
         } else {
-            hourData = existingData.rows[0][hour];
+            hourData = existingDayData[hour];
         }
 
         // calculate the decay ratio with a half life of 90, to make old data weigh less

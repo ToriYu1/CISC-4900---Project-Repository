@@ -125,7 +125,7 @@ app.get('/getStreetCleaningData', async (req, res) =>{
             `
         );
         const data = result.rows;
-        const dataByOrderNumer = new Map.groupBy(data, data => data.order_number)
+        const dataByOrderNumer = Map.groupBy(data, data => data.order_number)
         res.json(dataByOrderNumer);
     }
     catch(error){
@@ -242,8 +242,8 @@ app.post('/importUserData', async (req, res) => {
         const existingData = await pool.query(`
             SELECT ${daysOfWeek[day]}
             FROM street_parking_history
-            WHERE order_number=${location}
-        `);
+            WHERE order_number=$1
+        `, [location]);
 
         if (!existingData) {
             existingData = {};

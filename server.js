@@ -247,7 +247,6 @@ app.post('/importUserData', async (req, res) => {
         console.log("existing does not exists? " + existingData.rows.length==0);
 
         const existingDayData = existingData.rows.length === 0 ? {} : existingData.rows[0][dayOfWeek];
-
         var hourData = null;
 
         if (!(hour in existingDayData)) {
@@ -263,8 +262,8 @@ app.post('/importUserData', async (req, res) => {
             hourData = existingDayData[hour];
         }
 
-        // calculate the decay ratio with a half life of 90, to make old data weigh less
-        const decay = Math.pow(0.5, (endTime - hourData.last_updated) / 90);
+        // calculate the decay ratio with a half life of 90 days, to make old data weigh less
+        const decay = Math.pow(0.5, (endTime - hourData.last_updated) / 90 * 60 * 1000);
         // the user parked on this street
         if(count == locations.size){
             hourData.parking_total = Number(hourData.parking_total) + 1;
